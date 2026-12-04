@@ -18,6 +18,7 @@ export default async function handler(req, res) {
 
   const urls = [
     `<url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${SITE}/despre</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`,
     ...events.map((e) => `<url><loc>${SITE}/e/${e.id}</loc>${e.created_at ? `<lastmod>${new Date(e.created_at).toISOString()}</lastmod>` : ""}<changefreq>daily</changefreq><priority>0.7</priority></url>`),
   ];
   res.setHeader("Content-Type", "application/xml; charset=utf-8");

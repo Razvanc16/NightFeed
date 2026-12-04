@@ -104,14 +104,20 @@ export default function LandingPage({ onNewUser, onExistingUser, sharedEvent }) 
           <img src="/icon-512.png" alt="" className="h-8 w-8 rounded-[9px]" />
           <span className="font-sans text-[17px] font-extrabold tracking-tight text-white">NightFeed</span>
         </div>
-        <motion.button
-          type="button"
-          onClick={onExistingUser}
-          whileTap={{ scale: 0.96 }}
-          className="h-10 cursor-pointer rounded-full border border-solid border-white/[0.12] bg-transparent px-4 font-sans text-[14px] font-medium text-white transition-colors hover:border-white/25 hover:bg-white/[0.05]"
-        >
-          Intră în cont
-        </motion.button>
+        <div className="flex items-center gap-4">
+          {/* Link real (nu buton): Google ajunge prin el la pagina de prezentare. */}
+          <a href="/despre" className="font-sans text-[14px] text-white/60 no-underline transition-colors hover:text-white">
+            Despre
+          </a>
+          <motion.button
+            type="button"
+            onClick={onExistingUser}
+            whileTap={{ scale: 0.96 }}
+            className="h-10 cursor-pointer rounded-full border border-solid border-white/[0.12] bg-transparent px-4 font-sans text-[14px] font-medium text-white transition-colors hover:border-white/25 hover:bg-white/[0.05]"
+          >
+            Intră în cont
+          </motion.button>
+        </div>
       </motion.header>
 
       {/* Hero */}
