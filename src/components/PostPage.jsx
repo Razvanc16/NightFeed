@@ -142,6 +142,22 @@ export default function PostPage({ user, onClose, editEvent }) {
     contact_email: editEvent?.contact_email || "",
     contact_social: editEvent?.contact_social || "",
   });
+  // Datele de contact nu mai vin cu evenimentul (le putea citi oricine) —
+  // la editare le cerem separat, iar baza le dă doar organizatorului.
+  useEffect(() => {
+    if (!isEdit || editEvent.type !== "official") return;
+    const rawId = String(editEvent.id).replace(/^posted_/, "");
+    supabase.rpc("get_my_event_contact", { target_event_id: rawId }).then(({ data }) => {
+      if (!data) return;
+      setForm(f => ({
+        ...f,
+        contact_name: f.contact_name || data.contact_name || "",
+        contact_phone: f.contact_phone || data.contact_phone || "",
+        contact_email: f.contact_email || data.contact_email || "",
+        contact_social: f.contact_social || data.contact_social || "",
+      }));
+    });
+  }, []);
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(editEvent?.cover_url || null);
   const [loading, setLoading] = useState(false);

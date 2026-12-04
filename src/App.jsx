@@ -391,10 +391,11 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Load posted events from Supabase
+  // Load posted events from Supabase — abia după login: numele organizatorilor
+  // nu se mai pot citi fără cont, iar feed-ul oricum nu se vede atunci.
   useEffect(() => {
-    loadPostedEvents();
-  }, []);
+    if (user?.id) loadPostedEvents();
+  }, [user?.id]);
 
   // Browserele blochează sunetul până la un tap real al userului — "trezim"
   // Web Audio la primul tap din aplicație, ca sunetul de notificare să nu

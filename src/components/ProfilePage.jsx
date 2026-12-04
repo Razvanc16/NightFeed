@@ -406,7 +406,11 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
     const { data } = await supabase.from("profiles").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (data) {
       setProfile(data);
-      setForm({ nume: data.nume || "", prenume: data.prenume || "", varsta: data.varsta || "", gen: data.gen || "", hobby: data.hobby || "", prompt_answer: data.prompt_answer || "", instagram: data.instagram || "", avatar_url: data.avatar_url || "" });
+      // Instagramul nu mai e în profilul public, ci într-o tabelă privată.
+      const { data: priv } = await supabase.from("profile_private").select("instagram").eq("user_id", user.id).maybeSingle();
+      const instagram = priv?.instagram || data.instagram || "";
+      savedInstagramRef.current = instagram;
+      setForm({ nume: data.nume || "", prenume: data.prenume || "", varsta: data.varsta || "", gen: data.gen || "", hobby: data.hobby || "", prompt_answer: data.prompt_answer || "", instagram, avatar_url: data.avatar_url || "" });
       setView("profile");
     } else {
       setView("setup");
@@ -512,6 +516,10 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
     return data.publicUrl;
   };
 
+  // Ultimul Instagram citit/salvat. Îl trimitem doar dacă s-a schimbat — altfel,
+  // dacă citirea lui a eșuat, salvarea profilului l-ar șterge.
+  const savedInstagramRef = useRef("");
+
   const handleSave = async () => {
     if (!form.nume || !form.prenume) { alert("Completează cel puțin numele și prenumele!"); return; }
     if (!profile && (!acceptedTerms || !confirmedAge)) { alert("Trebuie să confirmi vârsta (16+) și să accepți Termenii și Politica de Confidențialitate!"); return; }
@@ -526,7 +534,9 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
       if (profileId) {
         // Update existing
         avatarUrl = await uploadAvatar(profileId);
-        const { data, error } = await supabase.from("profiles").update({ ...form, varsta: Number(form.varsta) || null, avatar_url: avatarUrl, user_id: user.id }).eq("id", profileId).select().single();
+        const payload = { ...form, varsta: Number(form.varsta) || null, avatar_url: avatarUrl, user_id: user.id };
+        if (form.instagram === savedInstagramRef.current) delete payload.instagram;
+        const { data, error } = await supabase.from("profiles").update(payload).eq("id", profileId).select().single();
         if (error) throw error;
         setProfile(data);
       } else {
@@ -541,6 +551,8 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
         }
         setProfile(data);
       }
+
+      savedInstagramRef.current = form.instagram;
 
       // Sincronizăm numele și în user_metadata (nu doar în profiles) — mai
       // multe locuri din aplicație (texte de notificare etc.) au nevoie de un

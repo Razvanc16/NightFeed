@@ -46,6 +46,9 @@ export default function RequestsPage({ user, onClose, initialEventId, initialTab
     if (requesterIds.length) {
       const { data: profs } = await supabase.from("profiles").select("user_id, avatar_url, varsta, hobby, prompt_answer, instagram").in("user_id", requesterIds);
       (profs || []).forEach(p => { profilesById[p.user_id] = p; });
+      // Instagramul stă separat — baza îl dă doar gazdei care a primit cererea.
+      const { data: priv } = await supabase.from("profile_private").select("user_id, instagram").in("user_id", requesterIds);
+      (priv || []).forEach(p => { if (profilesById[p.user_id]) profilesById[p.user_id].instagram = p.instagram; });
     }
     const incoming = (incomingRaw || []).map(r => ({ ...r, requester_profile: profilesById[r.requester_id] || null }));
 
