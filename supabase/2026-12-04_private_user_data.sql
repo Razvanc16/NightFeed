@@ -93,6 +93,39 @@ drop trigger if exists trg_delete_profile_private on public.profiles;
 create trigger trg_delete_profile_private after delete on public.profiles
 for each row execute function public.delete_profile_private();
 
+-- Cererile de participare nu mai pot fi falsificate. Regulile verificau doar
+-- cine trimite cererea, deci cineva o putea insera direct "acceptată" (și afla
+-- adresa ascunsă) sau se putea trece pe sine drept gazdă pentru alt utilizator.
+create or replace function public.guard_attendance_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return new; -- service_role / administrare
+  end if;
+  if tg_op = 'INSERT' then
+    if new.status is distinct from 'pending' then
+      raise exception 'cererea trebuie sa fie in asteptare';
+    end if;
+    if not exists (select 1 from public.posted_events pe where pe.id = new.event_id and pe.user_id = new.host_id) then
+      raise exception 'gazda nu corespunde evenimentului';
+    end if;
+  elsif new.event_id is distinct from old.event_id
+     or new.requester_id is distinct from old.requester_id
+     or new.host_id is distinct from old.host_id then
+    raise exception 'se poate schimba doar statusul cererii';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_attendance_request() from public, anon, authenticated;
+
+drop trigger if exists trg_a_guard_request on public.attendance_requests;
+create trigger trg_a_guard_request before insert or update on public.attendance_requests
+for each row execute function public.guard_attendance_request();
+
 -- 3) Contactul organizatorului (nume, telefon, email) la evenimentele oficiale:
 --    doar organizatorul lui și adminii (prin funcțiile admin_*).
 drop view if exists public.posted_events_feed;
