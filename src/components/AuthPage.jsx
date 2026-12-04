@@ -199,7 +199,12 @@ function BrandPanel() {
 // "nightfeed.ro" în loc de domeniul Supabase. Pornește și One Tap (propunerea
 // automată de cont din colțul ecranului). Dacă scriptul nu se încarcă,
 // cheamă onUnavailable și AuthPage revine la butonul cu redirect.
-function GoogleIdentityButton({ onCredential, onUnavailable }) {
+//
+// Google îl desenează într-un iframe pe care nu-l putem stiliza. De aceea se
+// vede butonul nostru, iar iframe-ul stă transparent și întins peste el, ca
+// să prindă click-ul real. Dacă iframe-ul lipsește (ex: blocat de o extensie),
+// click-ul ajunge la butonul nostru, care folosește redirectul clasic.
+function GoogleIdentityButton({ onCredential, onUnavailable, onFallback, loading }) {
   const ref = useRef(null);
   const cbRef = useRef(onCredential);
   cbRef.current = onCredential;
@@ -244,19 +249,24 @@ function GoogleIdentityButton({ onCredential, onUnavailable }) {
   }, []);
 
   return (
-    <div className="relative h-[44px]">
-      <AnimatePresence>
-        {!ready && (
-          <motion.div exit={{ opacity: 0 }} className="absolute inset-0 rounded-[6px] border border-solid border-white/[0.12] bg-white/[0.03]" />
-        )}
-      </AnimatePresence>
-      <motion.div
-        ref={ref}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: ready ? 1 : 0 }}
-        transition={{ duration: 0.3 }}
-        className="flex h-full w-full items-center justify-center overflow-hidden"
-      />
+    <div className="group relative h-[52px] overflow-hidden rounded-[14px] focus-within:ring-2 focus-within:ring-white/40">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onFallback}
+        disabled={loading}
+        className="flex h-full w-full cursor-pointer items-center justify-center gap-2.5 rounded-[14px] border border-solid border-white/[0.12] bg-transparent px-5 font-sans text-[15px] font-medium text-white transition-colors duration-200 group-hover:border-white/25 group-hover:bg-white/[0.04] disabled:opacity-50"
+      >
+        <GoogleLogo /> {loading ? "Te conectăm…" : "Continuă cu Google"}
+      </button>
+      {/* 40px (înălțimea butonului Google) întins peste cei 52px ai butonului nostru */}
+      <div
+        className={`absolute inset-0 flex items-center justify-center opacity-[0.001] [transform:scale(1.06,1.4)] ${ready && !loading ? "" : "invisible"}`}
+        style={{ pointerEvents: "none" }}
+      >
+        <div ref={ref} className="flex w-full justify-center [&>*]:pointer-events-auto" />
+      </div>
     </div>
   );
 }
@@ -547,7 +557,12 @@ export default function AuthPage({ onAuth, initialMode, onBack }) {
 
                   <Item className="relative">
                     {gisAvailable ? (
-                      <GoogleIdentityButton onCredential={handleGoogleCredential} onUnavailable={() => setGisAvailable(false)} />
+                      <GoogleIdentityButton
+                        onCredential={handleGoogleCredential}
+                        onUnavailable={() => setGisAvailable(false)}
+                        onFallback={handleGoogleSignIn}
+                        loading={googleLoading}
+                      />
                     ) : (
                       <OutlineButton type="button" onClick={handleGoogleSignIn} disabled={googleLoading}>
                         <GoogleLogo /> {googleLoading ? "Te redirecționăm…" : "Continuă cu Google"}
