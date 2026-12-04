@@ -5,6 +5,10 @@
 // descrierea și imaginea Open Graph cu cele ale evenimentului, și îl
 // returnează — crawlerele (WhatsApp, Facebook, Google) văd evenimentul,
 // iar în browser React pornește normal și deschide evenimentul.
+//
+// În Google ajung DOAR evenimentele oficiale aprobate. Petrecerile homemade
+// primesc noindex: linkul și previzualizarea merg la share, dar nu pot fi
+// găsite printr-o căutare (sunt, de multe ori, adrese de acasă).
 
 const SUPABASE_URL = "https://rjeyiovwmkmltenmyhij.supabase.co";
 // Cheia publică "anon" — aceeași care e deja în bundle-ul din browser.
@@ -28,7 +32,8 @@ function formatDate(iso) {
 
 function setMeta(html, attr, key, value) {
   const re = new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`, "i");
-  return html.replace(re, `$1${esc(value)}$2`);
+  // Funcție, nu string: un "$1" sau "$&" scris de user în titlu ar fi interpretat.
+  return html.replace(re, (_, before, after) => `${before}${esc(value)}${after}`);
 }
 
 export default async function handler(req, res) {
@@ -37,15 +42,25 @@ export default async function handler(req, res) {
   let html = await htmlRes.text();
 
   let event = null;
+  let lookupOk = false;
   if (UUID.test(id)) {
     try {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/posted_events_feed?id=eq.${id}&select=id,title,description,cover_url,event_date,venue,location_visible,type,archived&limit=1`,
+        `${SUPABASE_URL}/rest/v1/posted_events_feed?id=eq.${id}&select=id,title,description,cover_url,event_date,venue,location_visible,type,verified,archived&limit=1`,
         { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } },
       );
       const rows = await r.json();
-      if (Array.isArray(rows) && rows[0] && !rows[0].archived) event = rows[0];
+      lookupOk = Array.isArray(rows);
+      if (lookupOk && rows[0] && !rows[0].archived) event = rows[0];
     } catch { /* cădem pe meta-urile implicite */ }
+  }
+
+  const indexable = !!event && event.type === "official" && event.verified === true;
+  // Dacă baza n-a răspuns, nu știm ce e: nu-i spunem lui Google să șteargă pagina.
+  const noindex = !indexable && (lookupOk || !UUID.test(id));
+  if (noindex) {
+    html = setMeta(html, "name", "robots", "noindex");
+    res.setHeader("X-Robots-Tag", "noindex");
   }
 
   if (event) {
@@ -54,10 +69,14 @@ export default async function handler(req, res) {
     // La petrecerile homemade cu locație ascunsă nu dezvăluim adresa în preview.
     const where = event.location_visible ? (event.venue || "") : "Locația se află după ce ești acceptat";
     const title = `${event.title} · NightFeed`;
-    const desc = [when, where].filter(Boolean).join(" · ") || "Vezi evenimentul pe NightFeed";
+    const about = String(event.description || "").replace(/\s+/g, " ").trim();
+    const whenWhere = [when, where].filter(Boolean).join(" · ");
+    // La evenimentele din Google adăugăm și descrierea scrisă de organizator.
+    const full = [whenWhere, indexable ? about : ""].filter(Boolean).join(". ") || "Vezi evenimentul pe NightFeed";
+    const desc = full.length > 200 ? `${full.slice(0, 197).trimEnd()}…` : full;
     const image = event.cover_url && !/\.(mp4|mov|webm|m4v)(\?|$)/i.test(event.cover_url) ? event.cover_url : `${SITE}/og-image.png`;
 
-    html = html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
+    html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${esc(title)}</title>`);
     html = setMeta(html, "name", "description", desc);
     html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/>/i, `<link rel="canonical" href="${url}" />`);
     for (const [k, v] of [["og:url", url], ["og:title", title], ["og:description", desc], ["og:image", image], ["og:image:alt", event.title], ["og:type", "article"]]) {
@@ -70,6 +89,10 @@ export default async function handler(req, res) {
       // Dimensiunile din index.html sunt ale imaginii implicite (1200x630) — le scoatem.
       html = html.replace(/\s*<meta property="og:image:(width|height)" content="[^"]*" \/>/gi, "");
     }
+    // Textul fără JavaScript: evenimentul, nu prezentarea generală a site-ului.
+    html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, () =>
+      `<noscript><h1>${esc(event.title)}</h1><p>${esc(whenWhere)}</p>${about ? `<p>${esc(about)}</p>` : ""}</noscript>`);
+
     // Date structurate pentru Google (rezultat de tip "eveniment").
     const ld = {
       "@context": "https://schema.org",
@@ -84,7 +107,11 @@ export default async function handler(req, res) {
       location: { "@type": "Place", name: event.location_visible ? (event.venue || "România") : "România", address: event.location_visible ? (event.venue || "România") : "România" },
       organizer: { "@type": "Organization", name: "NightFeed", url: SITE },
     };
-    html = html.replace("</head>", `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\u003c")}</script>\n  </head>`);
+    if (indexable) {
+      // "<" devine < în JSON, ca un titlu cu "</script>" să nu poată ieși din tag.
+      const json = JSON.stringify(ld).replace(/</g, "\\u003c");
+      html = html.replace("</head>", () => `<script type="application/ld+json">${json}</script>\n  </head>`);
+    }
   }
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");

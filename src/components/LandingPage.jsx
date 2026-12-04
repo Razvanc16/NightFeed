@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowRightIcon } from "./Icons";
 import FeedPhoneMockup from "./FeedPhoneMockup";
-import { formatEventDateTime } from "../utils/eventTime";
 
 // Landing-ul — același limbaj vizual ca AuthPage: fundal aproape negru, un
 // singur glow discret, tipografie mare, buton principal alb plin. Fără card de
@@ -39,11 +38,24 @@ function Marquee() {
   );
 }
 
+// Ora României indiferent de fusul vizitatorului — crawlerul Google randează
+// pagina din alt fus orar și ar afișa altă oră decât cea reală.
+function formatShared(iso) {
+  const d = new Date(iso || "");
+  if (Number.isNaN(d.getTime())) return "";
+  const tz = { timeZone: "Europe/Bucharest" };
+  const day = d.toLocaleDateString("ro-RO", { ...tz, weekday: "long", day: "numeric", month: "long" });
+  const time = d.toLocaleTimeString("ro-RO", { ...tz, hour: "2-digit", minute: "2-digit" });
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${time}`;
+}
+
+const sharedWhere = (event) => (event.location_visible ? event.venue : "Locația se află după ce ești acceptat");
+
 // Cardul evenimentului primit printr-un link nightfeed.ro/e/<id>, afișat
 // în locul mockup-ului de telefon pentru cine încă nu are cont.
 function SharedEventCard({ event }) {
-  const when = event.event_date ? formatEventDateTime(event.event_date) : "";
-  const where = event.location_visible ? event.venue : "Locația se află după ce ești acceptat";
+  const when = formatShared(event.event_date);
+  const where = sharedWhere(event);
   const isVideo = /\.(mp4|mov|webm|m4v)(\?|$)/i.test(event.cover_url || "");
   return (
     <motion.div
@@ -65,7 +77,7 @@ function SharedEventCard({ event }) {
         <span className="rounded-full bg-white/10 px-2.5 py-1 font-sans text-[11px] font-semibold text-white/80">
           {event.type === "official" ? "Eveniment" : "Petrecere homemade"}
         </span>
-        <div className="mt-2.5 font-sans text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-white">{event.title}</div>
+        <h2 className="m-0 mt-2.5 font-sans text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-white">{event.title}</h2>
         {when && <div className="mt-1.5 font-sans text-[14px] text-white/60">{when}</div>}
         {where && <div className="mt-0.5 truncate font-sans text-[13px] text-white/40">{where}</div>}
       </div>
@@ -141,8 +153,10 @@ export default function LandingPage({ onNewUser, onExistingUser, sharedEvent }) 
             )}
           </motion.h1>
 
-          <motion.p variants={fadeUp} className="m-0 mt-5 max-w-[440px] font-sans text-[16px] leading-relaxed text-white/55 lg:text-[18px]">
-            Petreceri homemade, cluburi și evenimente într-un singur feed. Ceri să participi direct de la organizator și intri cu QR la ușă.
+          <motion.p variants={fadeUp} className={`m-0 mt-5 max-w-[440px] font-sans text-[16px] leading-relaxed text-white/55 lg:text-[18px] ${sharedEvent ? "line-clamp-4" : ""}`}>
+            {sharedEvent
+              ? [`${sharedEvent.title}: ${[formatShared(sharedEvent.event_date), sharedWhere(sharedEvent)].filter(Boolean).join(", ")}.`, sharedEvent.description].filter(Boolean).join(" ")
+              : "Petreceri homemade, cluburi și evenimente într-un singur feed. Ceri să participi direct de la organizator și intri cu QR la ușă."}
           </motion.p>
 
           <motion.div variants={fadeUp} className="mt-7 grid grid-cols-2 gap-3 sm:flex sm:flex-row">

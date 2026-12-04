@@ -758,7 +758,7 @@ export default function App() {
     if (!pendingEventId || user) return;
     supabase
       .from("posted_events_feed")
-      .select("id,title,cover_url,event_date,venue,location_visible,type")
+      .select("id,title,description,cover_url,event_date,venue,location_visible,type")
       .eq("id", pendingEventId)
       .maybeSingle()
       .then(({ data }) => setSharedEvent(data || null));
