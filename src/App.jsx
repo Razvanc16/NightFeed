@@ -1092,7 +1092,9 @@ export default function App() {
               transform: pullDistance > 0 ? `translateY(${pullDistance}px)` : endPull > 0 ? `translateY(-${endPull}px)` : "none",
               transition: (pullStartY.current || endPullStartY.current) ? "none" : "transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)",
             }}>
-              {filtered.length === 0 ? (
+              {/* Fara cont, feed-ul e oricum acoperit de landing: nu-l randam, ca
+                  petrecerile homemade sa nu poata fi citite de Google din pagina. */}
+              {!user ? null : filtered.length === 0 ? (
                 <div style={{ height: "100%", position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0 32px", textAlign: "center", overflow: "hidden" }}>
 
                   <div style={{ position: "relative", zIndex: 2 }}>
@@ -1136,7 +1138,7 @@ export default function App() {
               )}
             </div>
 
-            {slides.length > 1 && <ProgressDots total={slides.length} current={currentIndex} color={slides[currentIndex]?.type === "single" ? slides[currentIndex].event.color : "#FF3366"} />}
+            {user && slides.length > 1 && <ProgressDots total={slides.length} current={currentIndex} color={slides[currentIndex]?.type === "single" ? slides[currentIndex].event.color : "#FF3366"} />}
 
           </div>
 
