@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabase";
-import { HeartOutlineIcon, SpeechBubbleIcon, EnvelopeIcon, PersonIcon, BellOffIcon, LightningIcon, CheckCircleIcon } from "./Icons";
+import { HeartOutlineIcon, SpeechBubbleIcon, EnvelopeIcon, PersonIcon, BellOffIcon, LightningIcon, CheckCircleIcon, ClockIcon, CrossCircleIcon, InfoIcon } from "./Icons";
 
-const ICONS = { like: HeartOutlineIcon, comment: SpeechBubbleIcon, request: EnvelopeIcon, follower: PersonIcon, official_request: LightningIcon };
-const COLORS = { like: "#FF3366", comment: "#4FC3F7", request: "#FFB800", follower: "#B44FFF", official_request: "#FF3366" };
+const ICONS = { like: HeartOutlineIcon, comment: SpeechBubbleIcon, request: EnvelopeIcon, follower: PersonIcon, official_request: LightningIcon, event_cancelled: CrossCircleIcon, event_update: InfoIcon, event_reminder: ClockIcon };
+const COLORS = { like: "#FF3366", comment: "#4FC3F7", request: "#FFB800", follower: "#B44FFF", official_request: "#FF3366", event_cancelled: "#FF3366", event_update: "#4FC3F7", event_reminder: "#FFB800" };
 
 const timeAgo = (iso) => {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -152,7 +152,7 @@ export default function NotificationsPage({ user, onViewProfile, onOpenEvent, on
           // rost onOpenEvent, n-ar găsi nimic) — direct la Admin, unde chiar
           // poate fi aprobat/respins.
           const rowGoesToAdmin = !rowGoesToLikes && !rowGoesToAttending && !rowGoesToRequests && n.type === "official_request" && !!onOpenAdminApproval;
-          const rowGoesToEvent = !rowGoesToLikes && !rowGoesToAttending && !rowGoesToRequests && !rowGoesToAdmin && !!(n.event_id && onOpenEvent);
+          const rowGoesToEvent = !rowGoesToLikes && !rowGoesToAttending && !rowGoesToRequests && !rowGoesToAdmin && n.type !== "event_cancelled" && !!(n.event_id && onOpenEvent);
           const rowGoesToProfile = !rowGoesToLikes && !rowGoesToAttending && !rowGoesToRequests && !rowGoesToAdmin && !rowGoesToEvent && !!(n.actor_id && onViewProfile);
           const rowClickable = rowGoesToLikes || rowGoesToAttending || rowGoesToRequests || rowGoesToAdmin || rowGoesToEvent || rowGoesToProfile;
           const avatarClickable = !!(n.actor_id && onViewProfile);

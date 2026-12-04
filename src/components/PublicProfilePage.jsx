@@ -5,7 +5,9 @@ import FollowListSheet from "./FollowListSheet";
 import PhotoViewerModal from "./PhotoViewerModal";
 import ReportSheet from "./ReportSheet";
 import { filterActiveEvents, dropExpiredEvents, formatEventDateTime } from "../utils/eventTime";
-import { MoonIcon, LightningIcon, HouseIcon, CheckCircleIcon, WarningIcon } from "./Icons";
+import { MoonIcon, LightningIcon, HouseIcon, CheckCircleIcon, WarningIcon, NoEntryIcon } from "./Icons";
+import ConfirmSheet from "./ConfirmSheet";
+import { blockUser, unblockUser } from "../utils/blocks";
 import { notifyUser } from "../utils/pushNotifications";
 import { useSwipeBack } from "../utils/useSwipeBack";
 
@@ -36,6 +38,9 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
   const [followSheet, setFollowSheet] = useState(null); // "followers" | "following" | null
   const [showPhoto, setShowPhoto] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [askBlock, setAskBlock] = useState(false);
+  const [unblockError, setUnblockError] = useState("");
 
   const isSelf = currentUser?.id === profileUserId;
   const containerRef = useRef(null);
@@ -61,7 +66,7 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
 
   const loadEverything = async () => {
     setLoading(true);
-    const { data: prof } = await supabase.from("profiles").select("*").eq("user_id", profileUserId).single();
+    const { data: prof } = await supabase.from("profiles").select("*").eq("user_id", profileUserId).maybeSingle();
     setProfile(prof);
     const { data: evs } = await supabase.from("posted_events_feed").select("*").eq("user_id", profileUserId).eq("archived", false).or("type.neq.official,verified.eq.true").order("created_at", { ascending: false });
     setEvents(filterActiveEvents(evs).map(convertPostedEvent));
@@ -71,6 +76,8 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
       setIsFollowing(!!rel);
       const { data: relBack } = await supabase.from("follows").select("id").eq("follower_id", profileUserId).eq("following_id", currentUser.id).maybeSingle();
       setFollowsMe(!!relBack);
+      const { data: block } = await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", currentUser.id).eq("blocked_id", profileUserId).maybeSingle();
+      setIsBlocked(!!block);
     }
     setLoading(false);
   };
@@ -111,6 +118,28 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
     setBusy(false);
   };
 
+  const handleBlock = async () => {
+    clearTimeout(followNotifyTimer.current);
+    const problem = await blockUser(currentUser.id, profileUserId);
+    if (problem) return problem;
+    setIsBlocked(true);
+    setIsFollowing(false);
+    setFollowsMe(false);
+    setEvents([]);
+    loadCounts();
+    return null;
+  };
+
+  const handleUnblock = async () => {
+    setBusy(true);
+    setUnblockError("");
+    const problem = await unblockUser(currentUser.id, profileUserId);
+    setBusy(false);
+    if (problem) { setUnblockError(problem); return; }
+    setIsBlocked(false);
+    loadEverything();
+  };
+
   const displayName = profile ? [profile.prenume, profile.nume].filter(Boolean).join(" ") || "Utilizator" : "Utilizator";
 
   if (loading) {
@@ -127,9 +156,16 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
       <div style={{ padding: "calc(50px + env(safe-area-inset-top, 0px)) 20px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <button onClick={onBack} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 30, padding: "8px 14px", color: "rgba(255,255,255,0.7)", fontSize: 13, cursor: "pointer" }}>← Înapoi</button>
         {!isSelf && currentUser && (
+          <div style={{ display: "flex", gap: 8 }}>
+          {!isBlocked && profile && (
+            <button onClick={() => setAskBlock(true)} title="Blochează utilizatorul" aria-label="Blochează utilizatorul" style={{ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "50%", color: "rgba(255,255,255,0.5)", cursor: "pointer" }}>
+              <NoEntryIcon size={15} />
+            </button>
+          )}
           <button onClick={() => setShowReport(true)} title="Raportează utilizatorul" style={{ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "50%", color: "rgba(255,255,255,0.5)", cursor: "pointer" }}>
             <WarningIcon size={15} />
           </button>
+          </div>
         )}
       </div>
 
@@ -161,8 +197,17 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
           </button>
         </div>
 
+        {isBlocked && (
+          <div style={{ width: "100%", maxWidth: 300, animation: "fadeIn 0.3s ease-out" }}>
+            <button onClick={handleUnblock} disabled={busy} style={{ width: "100%", padding: "13px", borderRadius: 30, cursor: "pointer", border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "#fff", fontSize: 15, fontWeight: 700, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", opacity: busy ? 0.6 : 1 }}>
+              Deblochează
+            </button>
+            <div style={{ fontSize: 12.5, lineHeight: 1.5, color: unblockError ? "#FF6B8A" : "rgba(255,255,255,0.45)", marginTop: 10 }}>{unblockError || "Ai blocat acest utilizator. Nu vă vedeți evenimentele și comentariile."}</div>
+          </div>
+        )}
+
         {/* Buton Follow */}
-        {!isSelf && currentUser && (
+        {!isSelf && currentUser && !isBlocked && profile && (
           <button onClick={toggleFollow} disabled={busy} style={{
             width: "100%", maxWidth: 300, padding: "13px", borderRadius: 30, cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
@@ -177,7 +222,7 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
       </div>
 
       {/* Evenimentele organizatorului */}
-      <div style={{ padding: "30px 20px 0" }}>
+      {!isBlocked && <div style={{ padding: "30px 20px 0" }}>
         <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", marginBottom: 14 }}>
           Evenimentele lui {profile?.prenume || displayName}
         </div>
@@ -203,7 +248,7 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {followSheet && (
         <FollowListSheet
@@ -213,6 +258,15 @@ export default function PublicProfilePage({ profileUserId, currentUser, onBack, 
           onViewProfile={(uid) => onViewProfile && onViewProfile(uid)}
         />
       )}
+
+      <ConfirmSheet
+        open={askBlock}
+        title={`Blochezi utilizatorul ${displayName}?`}
+        body="Nu vă mai vedeți evenimentele și comentariile, nu vă mai puteți urmări și nu poate cere să participe la petrecerile tale. Cererile și participările dintre voi se șterg. Nu primește nicio notificare."
+        confirmLabel="Blochează"
+        onConfirm={handleBlock}
+        onClose={() => setAskBlock(false)}
+      />
 
       <ReportSheet reportedUser={{ id: profileUserId, name: displayName }} user={currentUser} open={showReport} onClose={() => setShowReport(false)} />
     </div>

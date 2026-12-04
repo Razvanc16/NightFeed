@@ -1,5 +1,5 @@
 import {
-  BellIcon, BellOffIcon, DocumentIcon, TrashIcon, LogoutIcon, ChevronRightIcon, PencilIcon, TicketIcon, ClockIcon, HeartOutlineIcon, EnvelopeIcon, ShieldIcon,
+  BellIcon, BellOffIcon, DocumentIcon, TrashIcon, LogoutIcon, ChevronRightIcon, PencilIcon, TicketIcon, ClockIcon, HeartOutlineIcon, EnvelopeIcon, ShieldIcon, NoEntryIcon,
 } from "./Icons";
 
 const NOTIF_PREF_TYPES = [
@@ -42,7 +42,7 @@ const SectionLabel = ({ children }) => (
 
 export default function SettingsPage({
   onClose, onEditProfile, onShowLegal, onShowLiked, onDeleteAccount, onLogout,
-  onShowTickets, onShowHistory, onShowMyRequests,
+  onShowTickets, onShowHistory, onShowMyRequests, onShowBlocked,
   profile, pushStatus, pushBusy, onTogglePush, onToggleNotifPref,
   isAdmin, onShowAdmin,
 }) {
@@ -63,6 +63,7 @@ export default function SettingsPage({
           <Row icon={<TicketIcon size={16} />} label="Biletele mele" onClick={onShowTickets} />
           <Row icon={<ClockIcon size={16} />} label="Istoricul meu" onClick={onShowHistory} />
           <Row icon={<EnvelopeIcon size={16} />} label="Cererile mele trimise" onClick={onShowMyRequests} />
+          <Row icon={<NoEntryIcon size={16} />} label="Utilizatori blocați" onClick={onShowBlocked} />
         </div>
 
         <SectionLabel>Notificări</SectionLabel>

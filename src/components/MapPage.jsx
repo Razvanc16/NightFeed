@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../supabase";
+import { BLOCKS_CHANGED } from "../utils/blocks";
 import { events as staticEvents } from "../data/events";
 import { filterActiveEvents, dropExpiredEvents, formatEventDateTime, formatPrice } from "../utils/eventTime";
 import { loadGoogleMaps, DARK_MAP_STYLE, buildPinIconUrl, buildHouseOverlayUrl, userLocationIconUrl } from "../utils/googleMapsLoader";
@@ -234,6 +235,11 @@ export default function MapPage({ user, isActive, focusTarget, onViewProfile, on
     const { data } = await supabase.from("posted_events_feed").select("*").eq("archived", false).or("type.neq.official,verified.eq.true").not("lat_approx", "is", null);
     setPostedEvents(filterActiveEvents(data));
   };
+
+  useEffect(() => {
+    window.addEventListener(BLOCKS_CHANGED, loadPostedEvents);
+    return () => window.removeEventListener(BLOCKS_CHANGED, loadPostedEvents);
+  }, []);
 
   // Încarcă SDK-ul Google Maps o singură dată (loadGoogleMaps deduplică
   // intern chiar dacă mai multe componente îl cer simultan).

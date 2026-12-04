@@ -27,6 +27,7 @@ import { notifyUser } from "./utils/pushNotifications";
 import { useIsDesktopNav, useIsWideDesktop, DESKTOP_SIDEBAR_WIDTH } from "./utils/desktopLayout";
 import { ADMIN_EMAILS } from "./utils/admin";
 import { rubberband } from "./utils/rubberband";
+import { BLOCKS_CHANGED } from "./utils/blocks";
 import { MoonIcon, BellIcon, SearchIcon } from "./components/Icons";
 
 const filterFn = (event, filter) => {
@@ -394,7 +395,11 @@ export default function App() {
   // Load posted events from Supabase — abia după login: numele organizatorilor
   // nu se mai pot citi fără cont, iar feed-ul oricum nu se vede atunci.
   useEffect(() => {
-    if (user?.id) loadPostedEvents();
+    if (!user?.id) return;
+    loadPostedEvents();
+    // După o blocare/deblocare, feed-ul se reîncarcă fără/cu evenimentele persoanei.
+    window.addEventListener(BLOCKS_CHANGED, loadPostedEvents);
+    return () => window.removeEventListener(BLOCKS_CHANGED, loadPostedEvents);
   }, [user?.id]);
 
   // Browserele blochează sunetul până la un tap real al userului — "trezim"

@@ -87,6 +87,21 @@ Deno.serve(async (req) => {
 
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+    // Dacă unul l-a blocat pe celălalt, nu trimitem nimic (răspunsul e același
+    // ca la "fără dispozitive", ca apelantul să nu afle că e blocat).
+    const { data: blocks, error: blocksError } = await adminClient
+      .from("user_blocks")
+      .select("blocker_id")
+      .in("blocker_id", [user.id, targetUserId])
+      .in("blocked_id", [user.id, targetUserId]);
+    if (blocksError) throw blocksError;
+    if (blocks?.length) {
+      return new Response(JSON.stringify({ sent: 0, total: 0 }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Respectăm preferința userului țintă pentru acest tip de notificare
     // (likes / comments / requests / followers). Fără tip specificat, trimitem oricum.
     const prefColumn = { like: "notif_likes", comment: "notif_comments", request: "notif_requests", follower: "notif_followers" }[type];

@@ -10,6 +10,8 @@ import SettingsPage from "./SettingsPage";
 const AdminPage = lazy(() => import("./AdminPage"));
 import { ADMIN_EMAILS } from "../utils/admin";
 import AvatarCropSheet from "./AvatarCropSheet";
+import ConfirmSheet from "./ConfirmSheet";
+import BlockedUsersPage from "./BlockedUsersPage";
 import PhotoViewerModal from "./PhotoViewerModal";
 import MyTicketsPage, { TicketQR } from "./MyTicketsPage";
 const CheckinScannerSheet = lazy(() => import("./CheckinScannerSheet"));
@@ -205,6 +207,11 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
   const [showOwnPhoto, setShowOwnPhoto] = useState(false);
   const [infoEvent, setInfoEvent] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [cancelEvent, setCancelEvent] = useState(null); // evenimentul pentru care cerem confirmarea anulării
+  const cancelTitleRef = useRef("");
+  if (cancelEvent) cancelTitleRef.current = cancelEvent.title; // rămâne afișat cât se închide foaia
+  const cancelTitle = cancelTitleRef.current;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -587,9 +594,11 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
 
   // "Șterge" arhivează, nu mai șterge definitiv — evenimentul dispare din
   // feed/căutare/hartă, dar rămâne recuperabil din Arhivă.
+  // Baza de date îi anunță singură pe participanți că nu mai are loc.
   const handleArchivePosted = async (id) => {
     const event = myPostedEvents.find(e => e.id === id);
-    await supabase.from("posted_events").update({ archived: true }).eq("id", id);
+    const { error } = await supabase.from("posted_events").update({ archived: true }).eq("id", id);
+    if (error) return "Nu s-a putut anula. Încearcă din nou.";
     setMyPostedEvents(prev => prev.filter(e => e.id !== id));
     if (event) setArchivedEvents(prev => [{ ...event, archived: true }, ...prev]);
   };
@@ -1150,7 +1159,7 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
                         ? [{ label: "Scanează", icon: <ScanIcon size={14} />, onClick: () => setScannerEvent(event), color: "#00C864" }]
                         : []),
                       { label: "Editează", icon: <PencilIcon size={14} />, onClick: () => setEditingEvent(event) },
-                      { label: "Arhivează", icon: <OutboxIcon size={14} />, onClick: () => handleArchivePosted(event.id), color: "#FF3366" },
+                      { label: "Anulează", icon: <OutboxIcon size={14} />, onClick: () => setCancelEvent(event), color: "#FF3366" },
                     ]} />
                   </div>
                 </div>
@@ -1160,7 +1169,7 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
                   <div style={{ textAlign: "center", padding: "50px 24px", color: "rgba(255,255,255,0.4)" }}>
                     <div style={{ width: 64, height: 64, borderRadius: 20, margin: "0 auto 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.4)" }}><OutboxIcon size={28} /></div>
                     <div style={{ fontSize: 16, fontWeight: 700, color: "rgba(255,255,255,0.7)", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", marginBottom: 6 }}>Arhiva e goală</div>
-                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", lineHeight: 1.5 }}>Evenimentele pe care le arhivezi apar aici.</div>
+                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", lineHeight: 1.5 }}>Evenimentele pe care le anulezi apar aici.</div>
                   </div>
                 ) : archivedEvents.map(event => (
                   <div key={event.id} style={{ borderRadius: 14, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", padding: "14px" }}>
@@ -1234,6 +1243,7 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
           onShowTickets={() => { setShowSettings(false); setShowTickets(true); }}
           onShowHistory={() => { setShowSettings(false); setShowHistory(true); }}
           onShowMyRequests={() => { setShowSettings(false); setRequestsInitialTab("outgoing"); setShowRequests(true); }}
+          onShowBlocked={() => setShowBlocked(true)}
           onDeleteAccount={() => setShowDeleteConfirm(true)}
           onLogout={onLogout}
           profile={profile}
@@ -1260,6 +1270,17 @@ export default function ProfilePage({ user, onLogout, onViewProfile, onOpenEvent
       {showLegal && createPortal(<LegalPage onClose={() => setShowLegal(false)} />, document.body)}
 
       {showTickets && createPortal(<MyTicketsPage user={user} onClose={() => setShowTickets(false)} onOpenEvent={onOpenEvent} />, document.body)}
+
+      {showBlocked && createPortal(<BlockedUsersPage user={user} onClose={() => setShowBlocked(false)} />, document.body)}
+
+      <ConfirmSheet
+        open={!!cancelEvent}
+        title={`Anulezi „${cancelTitle}”?`}
+        body="Dispare din feed și de pe hartă, iar cei care participă sau au trimis o cerere primesc o notificare. Îl poți restaura din Arhivă."
+        confirmLabel="Da, anulează"
+        onConfirm={() => handleArchivePosted(cancelEvent.id)}
+        onClose={() => setCancelEvent(null)}
+      />
 
       {showHistory && createPortal(<MyHistoryPage user={user} onClose={() => setShowHistory(false)} onOpenEvent={onOpenEvent} />, document.body)}
 

@@ -385,7 +385,7 @@ export default function PostPage({ user, onClose, editEvent }) {
       const { data: mine } = await supabase.from("posted_events_feed").select("id, event_date").eq("user_id", user.id).eq("archived", false);
       setLoading(false);
       if (filterActiveEvents(mine).length >= MAX_ACTIVE_EVENTS) {
-        alert(`Poți avea maxim ${MAX_ACTIVE_EVENTS} petreceri active simultan. Arhivează sau așteaptă să expire una dintre cele curente înainte să postezi alta.`);
+        alert(`Poți avea maxim ${MAX_ACTIVE_EVENTS} petreceri active simultan. Anulează una sau așteaptă să expire una dintre cele curente înainte să postezi alta.`);
         return;
       }
     }
